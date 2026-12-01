@@ -1,0 +1,7 @@
+# Illustrative gene list, not a clinical panel: the mtDNA genes most often named in
+# reports of mitochondrial cardiomyopathy. Use your own laboratory's panel instead.
+MT-TL1   # MELAS / cardiomyopathy hotspot
+MT-TK
+MT-TI
+MT-ATP6
+MT-ND1
