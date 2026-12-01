@@ -51,13 +51,19 @@ before trusting an assay, applied to a model:
   and at more than one threshold. This repo found, for example, that a
   dramatic published drop in sensitivity is partly a property of the fixed
   threshold rather than of the model.
+- **Before publishing an AUROC of your own**, run `seqcontrol audit` on your
+  predictor's scores. It needs no model and no GPU, takes seconds, and reports
+  how much of that AUROC a score that only knows which gene a variant is in
+  would also get — the failure mode this repo calls
+  [gene-identity leakage](docs/gene-identity-leakage.md).
 
 It measures models; it doesn't try to beat them, and nothing here is meant for
 clinical use. The controls and metrics don't depend on the model. Adding
-another model means writing a small adapter class (a name, a context length,
-`load()` and `score_sequences()`; see `seqcontrol/models/base.py`) and
-pointing the scripts at it, since they currently build the Evo 2 adapter
-directly.
+another model means writing a small adapter class — a name, a context length,
+`load()` and `score_sequences()`, about 40 lines — and pointing the scripts at
+it, since they currently build the Evo 2 adapter directly. The interface is
+written up in [`docs/adapters.md`](docs/adapters.md). This repo hosts no model
+weights.
 
 ![Flank-shuffle sweep](results/flank_sweep.png)
 
@@ -69,11 +75,45 @@ shuffle seeds.*
 
 ## Quickstart
 
+### Audit a predictor from its scores (no model, no GPU)
+
+Give it a CSV with a gene, a label and a score per variant and it writes an
+audit card. Nothing is downloaded, no model is loaded, and it runs in seconds:
+
+```bash
+pip install -e ".[dev]"
+seqcontrol audit examples/mt_protein_coding_strict_evo2_1b_base.csv     --predictor "Evo 2 evo2_1b_base (-dL, 1025 bp windows)"     --variant-set "241 mtDNA protein-coding variants"
+```
+
+```
+  241 variants (48 pathogenic, 193 benign) in 13 genes
+  AUROC                            0.914 [0.853, 0.965]
+  gene prior, leave-one-out        0.542 [0.279, 0.629]
+  gene prior, in-sample            0.697 [0.598, 0.759]
+  leakage index (loo to in-sample) 0.10 [-0.53, 0.32] to 0.48 [0.23, 0.66]
+  within-gene pairs                893 (minimum 100)
+  within-gene AUROC                0.934 [0.847, 0.978]
+  -> READS_THE_VARIANT: the predictor discriminates within genes and a
+     gene-only score does not come close to its whole-set AUROC
+```
+
+The same command on this repo's headline tRNA set has only 45 within-gene
+pairs, so it reports no within-gene AUROC at all and returns
+`INSUFFICIENT_DATA`. That refusal is the point: see
+[gene-identity leakage](docs/gene-identity-leakage.md). Add
+`--panel NAME=genes.txt` to report a gene panel separately, `--controls results`
+to attach the perturbation controls, and `--save-config` so
+`seqcontrol reaudit` can re-run the same configuration on a new checkpoint and
+report the delta. The three bundled example CSVs are described in
+[`examples/README.md`](examples/README.md); `pytest tests/test_audit.py` checks
+that auditing them reproduces the published numbers exactly.
+
+### Reproduce this repo's controls
+
 The committed per-variant scores are enough to reproduce the main numbers, with
 no GPU and nothing to download:
 
 ```bash
-pip install -e ".[dev]"
 seqcontrol run sweep --from-csv    # flank shuffle: the r = 0 row gives AUROC 0.710, CDI 0.351
 ```
 
@@ -188,6 +228,16 @@ For gene identity the confidence intervals come from resampling whole genes:
 By the plan's rules, gene identity is a substantial part of the AUROC, and this
 dataset can't separate gene identity from the effect of the variant.
 
+This is the failure mode the repo names **gene-identity leakage** and defines
+once, operationally, in
+[`docs/gene-identity-leakage.md`](docs/gene-identity-leakage.md): the share of a
+predictor's above-chance discrimination that a gene-only score also reaches,
+`L = (AUROC_prior − 0.5) / (AUROC_overall − 0.5)`, bracketed by the
+leave-one-out and in-sample priors. On the strict tRNA set that is 0.39
+[−0.61, 0.99] to 1.24 [0.80, 1.75]; on protein-coding variants, 0.10
+[−0.53, 0.32] to 0.48 [0.23, 0.66]. `seqcontrol audit` reports it for any
+predictor's scores.
+
 For the threshold question: shrinking every score toward zero leaves AUROC
 exactly where it was, but drags scores across any fixed cut-off. At the
 original cut-off (ΔL ≤ −0.0030):
@@ -270,10 +320,13 @@ is in [`docs/findings.md`](docs/findings.md).
 
 ## Status
 
-v0.2, in progress. Done: data loaders, the Evo 2 adapter, the baseline, the
+v0.3, in progress. Done: data loaders, the Evo 2 adapter, the baseline, the
 three controls, the trust card and the command-line tool (v0.1, milestones
-M0–M7 in `CLAUDE.md`), plus the pre-declared gene-confound, threshold and
-within-gene analyses. Not yet implemented: the synonymous-variant control, the
+M0–M7 in `CLAUDE.md`), the pre-declared gene-confound, threshold and
+within-gene analyses, and the two-tier acceptance test of
+[`docs/SPEC_MODEL_ACCEPTANCE.md`](docs/SPEC_MODEL_ACCEPTANCE.md): `seqcontrol
+audit` on any predictor's scores, panel scoping, the acceptance card, and
+`seqcontrol reaudit` for a version change. Not yet implemented: the synonymous-variant control, the
 genetic-code check, a second model, and nuclear (ClinVar) variants. The most
 useful next step is a larger tRNA set with high-confidence benign labels, so
 the within-gene context question can be answered without leaning on

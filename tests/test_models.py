@@ -47,3 +47,28 @@ def test_evo2_adapter_constructs_without_evo2_installed():
         adapter.score_sequences(["ACGT"])
     with pytest.raises(ValueError):
         Evo2Adapter("evo2_40b")
+
+
+def test_registry_builds_the_evo2_adapter_and_refuses_the_rest():
+    from seqcontrol.models import ModelAdapter as Protocol
+    from seqcontrol.models import available, get_adapter
+
+    assert available() == ["evo2"]
+    adapter: Protocol = get_adapter("evo2")
+    assert adapter.name == "evo2_1b_base"
+    assert adapter.label == "evo2_1b_base (fp8-delayed)"
+    assert get_adapter("evo2:evo2_1b_base:bf16").label == "evo2_1b_base (bf16)"
+    # An adapter for a model nobody here has run is deliberately not shipped.
+    with pytest.raises(ValueError, match="docs/adapters.md"):
+        get_adapter("hyenadna")
+
+
+def test_from_callable_satisfies_the_protocol():
+    from seqcontrol.models import from_callable
+
+    model: ModelAdapter = from_callable(
+        "toy-length", max_context=50, score_one=lambda s: len(s) / 100
+    )
+    model.load()  # a no-op, but the controls call it
+    np.testing.assert_allclose(model.score_sequences(["AC", "ACGT"]), [0.02, 0.04])
+    np.testing.assert_allclose(score_variants(model, ["AAAA"], ["AAAC"]), [0.0])

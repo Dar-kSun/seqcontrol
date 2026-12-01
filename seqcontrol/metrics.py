@@ -86,6 +86,41 @@ def cdi(auroc_native: float, auroc_control: float) -> float:
     return (auroc_native - auroc_control) / (auroc_native - 0.5)
 
 
+def leakage_index(auroc_overall: float, auroc_prior: float) -> float:
+    """Gene-identity leakage: the share of above-chance discrimination a gene-only score gets.
+
+    L = (AUROC_prior - 0.5) / (AUROC_overall - 0.5), where AUROC_prior is the AUROC of a
+    predictor that sees only each variant's gene (its base rate of pathogenicity) and
+    AUROC_overall is the audited predictor's AUROC on the same variants.
+    L near 0: the gene alone explains none of the discrimination. L near 1: it explains all
+    of it. L can exceed 1, which means the gene alone ranks better than the predictor.
+    Undefined when the predictor is at or below chance. Defined once in
+    docs/gene-identity-leakage.md; do not redefine it elsewhere.
+    """
+    if auroc_overall <= 0.5:
+        raise ValueError("leakage index is undefined when the predictor is at or below chance")
+    return (auroc_prior - 0.5) / (auroc_overall - 0.5)
+
+
+def wilson_interval(successes: int, n: int, z: float = 1.959963984540054) -> tuple[float, float]:
+    """95% Wilson score interval for a proportion; (0.0, 1.0) when n is 0.
+
+    Used for observed pathogenic rates in calibration bins, where a bin can hold few
+    variants and the normal approximation would run outside [0, 1].
+    """
+    if n == 0:
+        return 0.0, 1.0
+    p = successes / n
+    d = 1 + z * z / n
+    centre = (p + z * z / (2 * n)) / d
+    half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    # At p = 0 and p = 1 the bound is exactly 0 or 1; say so rather than leaving the
+    # rounding error, so an interval always contains the rate it is an interval for.
+    lo = 0.0 if successes == 0 else float(max(0.0, centre - half))
+    hi = 1.0 if successes == n else float(min(1.0, centre + half))
+    return lo, hi
+
+
 def youden_threshold(labels, scores) -> float:
     """The score cut-off maximising sensitivity + specificity - 1 (call pathogenic if >=)."""
     y, s = _check(labels, scores)

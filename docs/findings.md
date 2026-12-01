@@ -4,6 +4,53 @@ A running log of results, newest first. Each entry gives the date, the model
 checkpoint, the command that produced the numbers, and the numbers with their
 confidence intervals.
 
+## 2026-12-01: the acceptance test (`seqcontrol audit`), Tier 1
+
+Implements `docs/SPEC_MODEL_ACCEPTANCE.md`. No new measurement of any model:
+the point of the entry is that the tool reproduces this repo's own published
+numbers from a plain CSV of scores, with no model, no GPU and no download.
+
+`seqcontrol audit examples/<set>.csv` reads a table of variants with a gene, a
+label and a score, and reports discrimination, gene-identity leakage, the
+within-gene AUROC and calibration, each with a 95% interval from 2,000
+bootstrap resamples of whole genes, plus a verdict per section and an
+acceptance card. Only numpy and the standard library are used. On this laptop
+(Python 3.13, numpy 2.5) the three bundled examples take 4 s (67 variants),
+6 s (241) and 11 s (355).
+
+| Example | n | AUROC | Gene prior, leave-one-out → in-sample | Leakage index, loo → in-sample | Within-gene pairs | Within-gene AUROC | Verdict |
+|---|---|---|---|---|---|---|---|
+| tRNA, strict | 67 | 0.824 [0.724, 0.918] | 0.627 [0.306, 0.802] → 0.901 [0.770, 0.969] | 0.39 [−0.61, 0.99] → 1.24 [0.80, 1.75] | 45 | not reported | INSUFFICIENT_DATA |
+| Protein-coding, strict | 241 | 0.914 [0.853, 0.965] | 0.542 [0.279, 0.629] → 0.697 [0.598, 0.759] | 0.10 [−0.53, 0.32] → 0.48 [0.23, 0.66] | 893 | 0.934 [0.847, 0.978] | READS_THE_VARIANT |
+| tRNA, expanded | 355 | 0.743 [0.650, 0.825] | 0.693 [0.436, 0.790] → 0.834 [0.728, 0.889] | 0.80 [−0.27, 1.30] → 1.38 [0.91, 2.09] | 544 | 0.789 [0.698, 0.865] | READS_BOTH |
+
+Every AUROC and gene-prior figure above, point estimate and interval, is the
+same as in `results/gene_confound.json` (B1, B2) and
+`results/within_gene_arm1.json` / `_arm2.json`, which were produced by
+`scripts/05_gene_confound.py` and `scripts/06_within_gene.py` from the full
+pipeline. `tests/test_audit.py` asserts the match to 1e-9 rather than to three
+decimals, so a changed definition breaks the suite. The leakage index is new as
+a reported quantity; it is a function of numbers that were already published
+and is defined in `docs/gene-identity-leakage.md`.
+
+Two things the tool refuses to do, both tested:
+
+- **Below 100 label-discordant within-gene pairs it reports no within-gene
+  AUROC.** The strict tRNA set has 45, so the repo's own headline set gets
+  `INSUFFICIENT_DATA` and the card says the data cannot separate gene identity
+  from variant effect. Lowering the gate with `--min-pairs 40` returns the
+  published descriptive value, 0.867 [0.704, 0.938], which is how the test
+  shows the refusal is a reporting rule and not a broken computation.
+- **It never prints a leakage index for a predictor at or below chance.**
+  Bootstrap resamples whose denominator falls to 0.5 are excluded and counted,
+  not clipped, and the index is not squeezed into [0, 1] — the strict tRNA
+  in-sample interval runs to 1.75.
+
+Tier 2 (`seqcontrol controls`) still needs the model; a Tier 1 card marks that
+section "not run" rather than omitting it. `seqcontrol reaudit` re-runs a
+stored configuration on new scores and reports paired deltas, with no interval
+at all when the two runs do not cover the same variants.
+
 ## 2026-10-04: v0.3 Arm 2, context within tRNA genes (widened labels)
 
 Pre-declared in `docs/plan-v0.3-within-gene.md`, committed (9d25259) before

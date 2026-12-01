@@ -123,3 +123,30 @@ def test_cluster_resamples_redraw_until_accepted():
     rs = list(cluster_resamples(g, lambda idx, grp: 0 in idx, n_boot=200, seed=0))
     assert all(0 in r.idx for r in rs)
     assert any(r.draws > 1 for r in rs)
+
+
+def test_leakage_index_is_the_share_of_above_chance_discrimination():
+    from seqcontrol.metrics import leakage_index
+
+    assert leakage_index(0.9, 0.5) == 0.0  # a gene-only score at chance leaks nothing
+    assert leakage_index(0.9, 0.9) == 1.0  # it reaches the whole of the predictor
+    assert leakage_index(0.8, 0.65) == pytest.approx(0.5)
+    assert leakage_index(0.6, 0.8) == pytest.approx(3.0)  # above 1, not clipped
+    with pytest.raises(ValueError, match="undefined"):
+        leakage_index(0.5, 0.6)
+    with pytest.raises(ValueError, match="undefined"):
+        leakage_index(0.3, 0.6)
+
+
+def test_wilson_interval_brackets_the_rate_at_the_edges():
+    from seqcontrol.metrics import wilson_interval
+
+    assert wilson_interval(0, 0) == (0.0, 1.0)  # nothing observed: say nothing
+    lo, hi = wilson_interval(0, 10)
+    assert lo == 0.0 and 0 < hi < 0.35
+    lo, hi = wilson_interval(10, 10)
+    assert hi == 1.0 and 0.65 < lo < 1
+    lo, hi = wilson_interval(5, 10)
+    assert lo < 0.5 < hi
+    # A wider interval for fewer observations of the same rate.
+    assert wilson_interval(1, 2)[1] - wilson_interval(1, 2)[0] > hi - lo

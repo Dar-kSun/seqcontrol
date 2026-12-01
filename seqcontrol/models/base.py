@@ -6,7 +6,8 @@ for every model, so it lives here, not in the adapters.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Protocol
 
 import numpy as np
@@ -43,3 +44,30 @@ def score_variants(
     scores = model.score_sequences([*ref_windows, *alt_windows])
     n = len(ref_windows)
     return np.asarray(scores[n:], dtype=float) - np.asarray(scores[:n], dtype=float)
+
+
+@dataclass
+class CallableAdapter:
+    """A ModelAdapter built from a function that scores one sequence.
+
+    The minimum a new model has to provide is a callable taking a DNA string and
+    returning its mean log-likelihood per base (natural log). Everything else the
+    controls need is already model-independent. See docs/adapters.md.
+    """
+
+    name: str
+    max_context: int
+    score_one: Callable[[str], float]
+
+    def load(self) -> None:
+        """Nothing to load: the callable is expected to be ready to use."""
+
+    def score_sequences(self, seqs: Sequence[str]) -> np.ndarray:
+        return np.array([float(self.score_one(s)) for s in seqs], dtype=float)
+
+
+def from_callable(
+    name: str, max_context: int, score_one: Callable[[str], float]
+) -> CallableAdapter:
+    """Adapt a one-sequence scoring function to the interface the controls expect."""
+    return CallableAdapter(name=name, max_context=max_context, score_one=score_one)
