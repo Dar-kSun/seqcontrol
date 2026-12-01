@@ -28,6 +28,13 @@ Every number here is for Evo 2 `evo2_1b_base` (1B parameters), the smallest
 Evo 2 checkpoint, run on a single laptop GPU. The larger Evo 2 models were not
 tested.
 
+The same check runs on **any** predictor's scores. `seqcontrol audit` takes a
+CSV of variants with a gene, a label and a score — no model, no GPU, nothing to
+download, seconds on a laptop — and writes a one-page card: the AUROC, how much
+of it a gene-only score already reaches, the within-gene AUROC or a refusal to
+report one, calibration, and a verdict for each. The
+[quickstart](#audit-a-predictor-from-its-scores-no-model-no-gpu) is one command.
+
 ## What it's for
 
 DNA language models like Evo 2 are increasingly used to rank mutations by how
