@@ -4,6 +4,51 @@ A running log of results, newest first. Each entry gives the date, the model
 checkpoint, the command that produced the numbers, and the numbers with their
 confidence intervals.
 
+## 2026-12-02: a fixed ClinVar nuclear missense set, for comparing predictors
+
+No model was run and nothing about any model was measured. This entry records a
+dataset: the set of variants several predictors can later be audited on, so
+that their numbers are comparable. Rules, composition and limitations are in
+[`bench-clinvar-missense.md`](bench-clinvar-missense.md); the file's checksum
+and every count is in [`data/MANIFEST.md`](../data/MANIFEST.md).
+
+`python scripts/fetch_data.py` builds it from the pinned ClinVar GRCh38 release
+20260928 in 58 s on this laptop, and writes
+`data/bench/clinvar_missense_2star_GRCh38.csv` (61,116 rows, 3.8 MB), which is
+committed. Of 2,559,444 nuclear missense substitutions in the release, 61,116
+survive: 2,194,582 are dropped for having under two review stars, 296,677 for
+not being classified pathogenic or benign, 9,142 for not being single-base,
+7,069 for sitting in overlapping genes. No coordinate duplicates and no
+label conflicts in this release.
+
+| | This bench | mtDNA tRNA, strict | mtDNA protein-coding, strict |
+|---|---|---|---|
+| Variants | 61,116 | 67 | 241 |
+| Pathogenic | 23,037 | 44 | 48 |
+| Genes | 6,836 | 20 | 13 |
+| Within-gene pairs | 362,997 | 45 | 893 |
+
+The point of the size is the last row. The repo's headline tRNA set has 45
+label-discordant within-gene pairs, below the 100 that
+`docs/plan-v0.2-threshold-and-gene.md` set as the bar, so `seqcontrol audit`
+refuses a within-gene AUROC on it. This set clears that bar by three orders of
+magnitude, and still does so inside the balanced subsets (333,447 pairs among
+the 442 genes holding at least five variants of each class).
+
+Checks on the set itself: `pytest tests/test_bench.py` runs the selection rules
+against a committed fixture carrying one row for each of them, and asserts that
+the committed CSV
+is the loader's output (sorted, no duplicate coordinates, one gene per row).
+As a plumbing check, auditing 940 bench rows carrying random numbers instead of
+scores gives AUROC 0.480 [0.462, 0.508] and the verdict INDETERMINATE, which is
+what a predictor with no signal should get.
+
+No predictor has been audited on this set yet, and the labels are not
+independent of the predictors that will be: most missense predictors are
+trained on ClinVar, so an AUROC here is inflated by circularity that this set
+cannot detect. What an audit on it measures is gene-identity leakage given that
+circularity, not accuracy.
+
 ## 2026-12-01: the acceptance test (`seqcontrol audit`), Tier 1
 
 Implements `docs/SPEC_MODEL_ACCEPTANCE.md`. No new measurement of any model:
