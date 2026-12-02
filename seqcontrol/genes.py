@@ -15,15 +15,15 @@ def gene_priors(y: np.ndarray, groups: np.ndarray) -> tuple[np.ndarray, np.ndarr
     fraction away from its own label); the in-sample version is biased high.
     """
     n_all, p_all = len(y), y.sum()
-    lovo, insample = np.empty(len(y)), np.empty(len(y))
-    for g in np.unique(groups):
-        m = groups == g
-        n, p = m.sum(), y[m].sum()
-        insample[m] = p / n
-        if n > 1:
-            lovo[m] = (p - y[m]) / (n - 1)
-        else:  # alone in its gene: fall back to every other variant
-            lovo[m] = (p_all - y[m]) / (n_all - 1)
+    names, pos, neg = metrics.group_class_counts(y, groups)
+    _, codes = metrics.group_codes(groups)
+    n, p = (pos + neg)[codes], pos[codes]  # size of each variant's gene, and its pathogenic count
+    insample = p / n
+    lovo = np.where(
+        n > 1,
+        (p - y) / np.maximum(n - 1, 1),  # the max keeps a lone variant out of a 0/0
+        (p_all - y) / (n_all - 1),  # alone in its gene: fall back to every other variant
+    )
     return lovo, insample
 
 

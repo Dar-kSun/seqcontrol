@@ -159,7 +159,8 @@ class ScoreTable:
 
     def counts(self) -> dict:
         y, g = self.label, self.gene
-        both = sum(1 for k in np.unique(g) if 0 < y[g == k].sum() < int((g == k).sum()))
+        _, n_pos, n_neg = metrics.group_class_counts(y, g)
+        both = int(((n_pos > 0) & (n_neg > 0)).sum())
         return {
             "n_variants": int(len(y)),
             "n_pathogenic": int(y.sum()),
@@ -386,9 +387,8 @@ def within_gene_section(
     separate the two explanations, which is what this repo found about its own tRNA set.
     """
     y, s, g = t.label, t.score, t.gene
-    pairs_by_gene = {
-        str(k): int((y[g == k] == 1).sum() * (y[g == k] == 0).sum()) for k in np.unique(g)
-    }
+    names, n_pos, n_neg = metrics.group_class_counts(y, g)
+    pairs_by_gene = {str(k): int(v) for k, v in zip(names, n_pos * n_neg, strict=True)}
     n_pairs = sum(pairs_by_gene.values())
     out = {
         "within_gene_pairs": n_pairs,
@@ -402,15 +402,16 @@ def within_gene_section(
             lambda i, grp: metrics.within_group_auroc(y[i], s[i], grp),
             g, has_pairs(y), n_boot, seed,
         )  # fmt: skip
-        logo = {}
-        for k in np.unique(g):
-            keep = g != k
-            if metrics.within_group_pairs(y[keep], g[keep]) > 0:
-                logo[str(k)] = (
-                    metrics.within_group_auroc(y[keep], s[keep], g[keep])
-                    - out["within_gene_auroc"]["value"]
-                )
-        out["within_gene_auroc_change_when_gene_dropped"] = logo
+        # Every leave-one-gene-out value comes from the per-gene wins and pairs in one
+        # pass. Recomputing the statistic once per gene cost O(genes^2 x variants), which
+        # on the ClinVar bench (6,836 genes) did not finish.
+        dropped_names, dropped_aurocs = metrics.within_group_auroc_dropping_each(y, s, g)
+        overall = out["within_gene_auroc"]["value"]
+        out["within_gene_auroc_change_when_gene_dropped"] = {
+            str(k): float(a - overall)
+            for k, a in zip(dropped_names, dropped_aurocs, strict=True)
+            if np.isfinite(a)
+        }
     out["verdict"] = within_gene_verdict(n_pairs, out["within_gene_auroc"], min_pairs).as_dict()
     return out
 

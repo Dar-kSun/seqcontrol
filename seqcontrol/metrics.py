@@ -198,6 +198,63 @@ def paired_bootstrap(
     return Estimate(statistic(np.arange(len(y))), float(lo), float(hi), n_boot)
 
 
+def group_codes(groups) -> tuple[np.ndarray, np.ndarray]:
+    """(sorted group names, an integer code per element).
+
+    Every group statistic here is built on these codes rather than on `groups == name`
+    in a loop. The loop costs one pass over all the variants per group, which on tens of
+    thousands of variants in thousands of genes is the difference between a second and
+    an hour; `np.bincount` over the codes does the same work in one pass.
+    """
+    names, codes = np.unique(np.asarray(groups), return_inverse=True)
+    return names, np.ravel(codes).astype(np.intp, copy=False)
+
+
+def group_class_counts(labels, groups) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(names, pathogenic count, benign count) per group, in one pass."""
+    y = np.asarray(labels, dtype=int)
+    names, codes = group_codes(groups)
+    total = np.bincount(codes, minlength=len(names))
+    n_pos = np.bincount(codes, weights=y, minlength=len(names))
+    return names, n_pos, total - n_pos
+
+
+def within_group_stats(labels, scores, groups) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(names, Mann-Whitney wins, pathogenic-benign pairs) per group.
+
+    `wins` counts pathogenic-above-benign comparisons inside one group, ties as 1/2, via
+    the rank identity `U = R_pos - n_pos(n_pos + 1)/2` on ranks taken within the group.
+    A group holding one class contributes 0 wins and 0 pairs.
+
+    `within_group_auroc` is `wins.sum() / pairs.sum()`. Because that is a ratio of sums
+    rather than an average of per-group AUROCs, dropping a whole group just removes its
+    entry from both sums: the leave-one-group-out diagnostic needs no recomputation.
+    """
+    y, s = _check(labels, scores)
+    names, codes = group_codes(groups)
+    n = len(y)
+    n_pos = np.bincount(codes, weights=y, minlength=len(names))
+    pairs = n_pos * (np.bincount(codes, minlength=len(names)) - n_pos)
+    if n == 0:
+        return names, np.zeros(len(names)), pairs
+
+    order = np.lexsort((s, codes))  # by group, then by score within the group
+    codes_s, s_s, y_s = codes[order], s[order], y[order]
+
+    # Rank within the group: 1-based position, with tied scores sharing their average.
+    group_start = np.searchsorted(codes_s, np.arange(len(names)), side="left")
+    raw = np.arange(n) - group_start[codes_s] + 1
+    new_run = np.ones(n, dtype=bool)
+    new_run[1:] = (codes_s[1:] != codes_s[:-1]) | (s_s[1:] != s_s[:-1])
+    run_start = np.flatnonzero(new_run)
+    run_end = np.r_[run_start[1:], n] - 1  # last element of each run of tied scores
+    ranks = ((raw[run_start] + raw[run_end]) / 2)[np.cumsum(new_run) - 1]
+
+    rank_sum_pos = np.bincount(codes_s, weights=ranks * y_s, minlength=len(names))
+    wins = rank_sum_pos - n_pos * (n_pos + 1) / 2
+    return names, np.where(pairs > 0, wins, 0.0), pairs
+
+
 def within_group_auroc(labels, scores, groups) -> float:
     """AUROC over pathogenic-benign pairs from the same group only (ties count 1/2).
 
@@ -205,24 +262,29 @@ def within_group_auroc(labels, scores, groups) -> float:
     a score that only tells groups apart gets 0.5. Undefined (ValueError) when no
     group holds both classes.
     """
-    y, s = _check(labels, scores)
-    g = np.asarray(groups)
-    wins, pairs = 0.0, 0
-    for name in np.unique(g):
-        m = g == name
-        pos, neg = s[m & (y == 1)], s[m & (y == 0)]
-        if len(pos) and len(neg):
-            diff = pos[:, None] - neg[None, :]
-            wins += float((diff > 0).sum() + 0.5 * (diff == 0).sum())
-            pairs += diff.size
-    if pairs == 0:
+    _, wins, pairs = within_group_stats(labels, scores, groups)
+    total = pairs.sum()
+    if total == 0:
         raise ValueError("no group contains both classes")
-    return wins / pairs
+    return float(wins.sum() / total)
+
+
+def within_group_auroc_dropping_each(labels, scores, groups) -> tuple[np.ndarray, np.ndarray]:
+    """(names, within-group AUROC with that group left out), for every group.
+
+    Exact, not an approximation: see `within_group_stats`. Groups whose removal leaves no
+    within-group pair at all get NaN, which is the case the caller has to skip.
+    """
+    names, wins, pairs = within_group_stats(labels, scores, groups)
+    kept_pairs = pairs.sum() - pairs
+    with np.errstate(invalid="ignore", divide="ignore"):
+        aurocs = np.where(kept_pairs > 0, (wins.sum() - wins) / kept_pairs, np.nan)
+    return names, aurocs
 
 
 def within_group_pairs(labels, groups) -> int:
-    y, g = np.asarray(labels, dtype=int), np.asarray(groups)
-    return int(sum((y[g == k] == 1).sum() * (y[g == k] == 0).sum() for k in np.unique(g)))
+    _, n_pos, n_neg = group_class_counts(labels, groups)
+    return int((n_pos * n_neg).sum())
 
 
 @dataclass(frozen=True)
@@ -242,17 +304,20 @@ def cluster_resamples(
     many attempts that took. A cluster drawn twice gets two distinct labels, so
     within-cluster statistics treat the copies as separate clusters.
     """
-    g = np.asarray(groups)
-    names = np.unique(g)
-    members = {k: np.flatnonzero(g == k) for k in names}
+    names, codes = group_codes(groups)
+    # Members per cluster by one sort, not one pass over the variants per cluster.
+    order = np.argsort(codes, kind="stable")
+    members = np.split(order, np.searchsorted(codes[order], np.arange(len(names)))[1:])
+    sizes = np.array([len(m) for m in members])
     rng = np.random.default_rng(seed)
     for _ in range(n_boot):
         draws = 0
         while True:
             draws += 1
-            picked = rng.choice(names, len(names))
-            idx = np.concatenate([members[k] for k in picked])
-            labels = np.concatenate([np.full(len(members[k]), i) for i, k in enumerate(picked)])
+            picked = rng.choice(names, len(names))  # draw names, to keep the RNG stream
+            chosen = np.searchsorted(names, picked)
+            idx = np.concatenate([members[c] for c in chosen])
+            labels = np.repeat(np.arange(len(chosen)), sizes[chosen])
             if accept(idx, labels):
                 break
         yield ClusterResample(idx, draws, labels)
