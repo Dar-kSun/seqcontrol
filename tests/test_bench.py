@@ -134,3 +134,17 @@ def test_committed_bench_file_matches_the_loader_rules():
     assert all(b.label in (0, 1) for b in rows)
     assert all(b.gene and ":" not in b.gene and "|" not in b.gene for b in rows)
     assert rows == sorted(rows, key=bench._sort_key)
+
+
+def test_space_examples_are_byte_identical_copies():
+    """space/ is uploaded alone, so it carries its own copy of two example tables."""
+    root = Path(__file__).resolve().parent.parent
+    copies = sorted((root / "space" / "examples").glob("*.csv"))
+    assert copies, "space/examples holds no CSVs"
+    for copy in copies:
+        original = root / "examples" / copy.name
+        assert original.exists(), f"{copy.name} has no original in examples/"
+        assert copy.read_bytes() == original.read_bytes(), (
+            f"space/examples/{copy.name} has drifted from examples/{copy.name}; "
+            "copy it across again"
+        )

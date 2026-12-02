@@ -1,0 +1,2 @@
+gradio==6.33.0
+seqcontrol @ git+https://github.com/Dar-kSun/seqcontrol.git@main
