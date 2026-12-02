@@ -97,6 +97,7 @@ def _sections(scope: dict, h: str = "## ", numbered: bool = True) -> list[str]:
     `h` is the markdown heading level, so a panel repeats the same four sections one level
     deeper. Every section is always emitted, "not run" included.
     """
+
     def head(n: int, title: str) -> str:
         return f"{h}{n}. {title}" if numbered else f"{h}{title}"
 
@@ -385,8 +386,13 @@ def render_card(result: dict, controls: dict | None = None) -> str:
             f"### Panel: {name}",
             "",
             f"{len(found)} of {panel['genes_requested']} requested genes are in the scores"
-            + (f"; {len(missing)} are not ({', '.join(missing[:12])}"
-               + (", ..." if len(missing) > 12 else "") + ")" if missing else "")
+            + (
+                f"; {len(missing)} are not ({', '.join(missing[:12])}"
+                + (", ..." if len(missing) > 12 else "")
+                + ")"
+                if missing
+                else ""
+            )
             + ".",  # fmt: skip
             "",
             f"Verdict: {_verdict(panel['verdict'])}",
@@ -464,7 +470,7 @@ def controls_payload(results: Path, predictor: str = "") -> dict:
         ]["value"]
     if predictor and base["model"].split()[0] not in predictor:
         payload["mismatch"] = (
-            f"The predictor audited above is named \"{predictor}\", which does not name the "
+            f'The predictor audited above is named "{predictor}", which does not name the '
             f"control run's model ({base['model']}). Read the two halves of this card as "
             "separate runs: the controls characterise that model on that variant set, and "
             "say nothing about the scores audited above."

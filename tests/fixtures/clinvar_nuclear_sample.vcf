@@ -1,0 +1,29 @@
+##fileformat=VCFv4.1
+##fileDate=2026-09-28
+##source=ClinVar
+##reference=GRCh38
+##INFO=<ID=ALLELEID,Number=1,Type=Integer,Description="the ClinVar Allele ID">
+##INFO=<ID=CLNREVSTAT,Number=.,Type=String,Description="ClinVar review status of germline classification for the Variation ID">
+##INFO=<ID=CLNSIG,Number=.,Type=String,Description="Aggregate germline classification for this single variant">
+##INFO=<ID=CLNVC,Number=1,Type=String,Description="Variant type">
+##INFO=<ID=GENEINFO,Number=1,Type=String,Description="Gene(s) for the variant reported as gene symbol:gene id">
+##INFO=<ID=MC,Number=.,Type=String,Description="comma separated list of molecular consequence in the form of Sequence Ontology ID|molecular_consequence">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+1	69134	2205837	A	G	.	.	ALLELEID=2193183;CLNREVSTAT=criteria_provided,_single_submitter;CLNSIG=Likely_benign;CLNVC=single_nucleotide_variant;GENEINFO=GENEA:101;MC=SO:0001583|missense_variant
+1	100000	1000001	C	T	.	.	ALLELEID=1000001;CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Benign;CLNVC=single_nucleotide_variant;GENEINFO=GENEA:101;MC=SO:0001583|missense_variant
+1	100100	1000002	G	A	.	.	ALLELEID=1000002;CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Pathogenic;CLNVC=single_nucleotide_variant;GENEINFO=GENEA:101;MC=SO:0001583|missense_variant
+1	100200	1000003	T	C	.	.	ALLELEID=1000003;CLNREVSTAT=reviewed_by_expert_panel;CLNSIG=Likely_pathogenic;CLNVC=single_nucleotide_variant;GENEINFO=GENEA:101;MC=SO:0001583|missense_variant
+1	100300	1000004	A	G	.	.	ALLELEID=1000004;CLNREVSTAT=criteria_provided,_conflicting_classifications;CLNSIG=Conflicting_classifications_of_pathogenicity;CLNVC=single_nucleotide_variant;GENEINFO=GENEA:101;MC=SO:0001583|missense_variant
+1	100400	1000005	A	G	.	.	ALLELEID=1000005;CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Benign;CLNVC=single_nucleotide_variant;GENEINFO=GENEA:101;MC=SO:0001819|synonymous_variant
+1	100500	1000006	AG	TC	.	.	ALLELEID=1000006;CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Pathogenic;CLNVC=Indel;GENEINFO=GENEA:101;MC=SO:0001583|missense_variant
+1	100600	1000007	C	T	.	.	ALLELEID=1000007;CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Pathogenic;CLNVC=single_nucleotide_variant;GENEINFO=GENEA:101|GENEB:102;MC=SO:0001583|missense_variant
+1	100700	1000008	C	T	.	.	ALLELEID=1000008;CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Likely_benign;CLNVC=single_nucleotide_variant;GENEINFO=GENEA:101;MC=SO:0001583|missense_variant
+2	200000	2000001	C	T	.	.	ALLELEID=2000001;CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Pathogenic/Likely_pathogenic;CLNVC=single_nucleotide_variant;GENEINFO=GENEB:102;MC=SO:0001583|missense_variant,SO:0001630|splice_region_variant
+2	200100	2000002	G	A	.	.	ALLELEID=2000002;CLNREVSTAT=practice_guideline;CLNSIG=Benign/Likely_benign;CLNVC=single_nucleotide_variant;GENEINFO=GENEB:102;MC=SO:0001583|missense_variant
+2	200200	2000003	C	A	.	.	ALLELEID=2000003;CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Pathogenic|other;CLNVC=single_nucleotide_variant;GENEINFO=GENEB:102;MC=SO:0001583|missense_variant
+3	300000	3000001	C	T	.	.	ALLELEID=3000001;CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Pathogenic;CLNVC=single_nucleotide_variant;GENEINFO=GENEC:103;MC=SO:0001583|missense_variant
+3	300000	3000002	C	T	.	.	ALLELEID=3000002;CLNREVSTAT=reviewed_by_expert_panel;CLNSIG=Benign;CLNVC=single_nucleotide_variant;GENEINFO=GENEC:103;MC=SO:0001583|missense_variant
+3	300100	3000003	G	A	.	.	ALLELEID=3000003;CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Benign;CLNVC=single_nucleotide_variant;GENEINFO=GENEC:103;MC=SO:0001583|missense_variant
+3	300100	3000004	G	A	.	.	ALLELEID=3000004;CLNREVSTAT=reviewed_by_expert_panel;CLNSIG=Likely_benign;CLNVC=single_nucleotide_variant;GENEINFO=GENEC:103;MC=SO:0001583|missense_variant
+NT_187633.1	500	9000001	C	T	.	.	ALLELEID=9000001;CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Pathogenic;CLNVC=single_nucleotide_variant;GENEINFO=GENED:104;MC=SO:0001583|missense_variant
+MT	15	4292995	C	T	.	.	ALLELEID=4292995;CLNREVSTAT=criteria_provided,_multiple_submitters,_no_conflicts;CLNSIG=Pathogenic;CLNVC=single_nucleotide_variant;GENEINFO=MT-ND1:4535;MC=SO:0001583|missense_variant

@@ -1,13 +1,17 @@
-"""Benign mtDNA variants from ClinVar.
+"""ClinVar germline classifications: the label vocabulary, and benign mtDNA variants.
 
-Label rule: a single-base chrM variant is benign if its ClinVar germline
-classification is Benign, Likely_benign or Benign/Likely_benign, with a review status
-of at least two stars: criteria provided by multiple submitters with no conflicts,
-reviewed by expert panel, or practice guideline.
+Label rule: a single-base variant is benign if its ClinVar germline classification is
+Benign, Likely_benign or Benign/Likely_benign, and pathogenic if it is Pathogenic,
+Likely_pathogenic or Pathogenic/Likely_pathogenic, with a review status of at least two
+stars: criteria provided by multiple submitters with no conflicts, reviewed by expert
+panel, or practice guideline.
 
 The widened set used as a sensitivity analysis (docs/plan-v0.3-within-gene.md) also
-accepts one star: criteria provided by a single submitter. Conflicting classifications
-are never accepted.
+accepts one star: criteria provided by a single submitter. Conflicting classifications,
+and classifications carrying a qualifier (`Pathogenic|other`, `Likely_pathogenic,
+_low_penetrance`), are never accepted: the sets below match exactly.
+
+The same vocabulary labels the nuclear missense bench in `seqcontrol/data/bench.py`.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from seqcontrol.data.vcf import read_vcf
 from seqcontrol.variants import Variant
 
 BENIGN = {"Benign", "Likely_benign", "Benign/Likely_benign"}
+PATHOGENIC = {"Pathogenic", "Likely_pathogenic", "Pathogenic/Likely_pathogenic"}
 MIN_TWO_STARS = {
     "criteria_provided,_multiple_submitters,_no_conflicts",
     "reviewed_by_expert_panel",
@@ -28,10 +33,24 @@ MIN_TWO_STARS = {
 MIN_ONE_STAR = MIN_TWO_STARS | {"criteria_provided,_single_submitter"}
 
 
-def benign_mt_variants(path: Path, min_stars: int = 2) -> list[Variant]:
+def accepted_review_statuses(min_stars: int = 2) -> set[str]:
+    """The CLNREVSTAT values worth at least `min_stars` stars."""
     if min_stars not in (1, 2):
         raise ValueError("min_stars must be 1 or 2")
-    accepted = MIN_TWO_STARS if min_stars == 2 else MIN_ONE_STAR
+    return MIN_TWO_STARS if min_stars == 2 else MIN_ONE_STAR
+
+
+def label_of(clnsig: str | None) -> int | None:
+    """1 for pathogenic, 0 for benign, None for anything else (VUS, conflicting, ...)."""
+    if clnsig in PATHOGENIC:
+        return 1
+    if clnsig in BENIGN:
+        return 0
+    return None
+
+
+def benign_mt_variants(path: Path, min_stars: int = 2) -> list[Variant]:
+    accepted = accepted_review_statuses(min_stars)
     out = []
     for rec in read_vcf(path, chrom="MT"):
         if rec.info.get("CLNSIG") not in BENIGN:

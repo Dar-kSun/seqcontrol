@@ -1,4 +1,4 @@
-"""Command-line entry point: seqcontrol audit / reaudit / controls / card / run / smoke."""
+"""Command-line entry point: seqcontrol audit / reaudit / controls / bench / card / run / smoke."""
 
 from __future__ import annotations
 
@@ -40,6 +40,9 @@ STORED_ARG = typer.Argument(..., exists=True, dir_okay=False,
                             help="Config written by `seqcontrol audit --save-config`.")  # fmt: skip
 NEW_SCORES_OPT = typer.Option(None, exists=True, dir_okay=False,
                               help="New scores; defaults to the stored path.")  # fmt: skip
+GENES_OPT = typer.Option(None, exists=True, dir_okay=False,
+                         help="Keep only the genes listed in this file, one per line.")  # fmt: skip
+BENCH_OUT_OPT = typer.Option(None, dir_okay=False, help="Write the selected rows here as CSV.")
 
 
 @app.callback()
@@ -178,7 +181,9 @@ def _echo_audit(result: dict) -> None:
     typer.echo(f"  {c['n_variants']} variants ({c['n_pathogenic']} pathogenic, "
                f"{c['n_benign']} benign) in {c['n_genes']} genes")  # fmt: skip
     disc, prior, within = (
-        scope["discrimination"], scope["gene_identity_leakage"], scope["within_gene"]
+        scope["discrimination"],
+        scope["gene_identity_leakage"],
+        scope["within_gene"],
     )
     if disc:
         typer.echo(f"  AUROC                            {_fmt(disc['auroc'])}")
@@ -314,6 +319,53 @@ def _run_step(name: str, from_csv: bool) -> None:
     code = subprocess.call(cmd, cwd=config.ROOT)
     if code != 0:
         raise typer.Exit(code)
+
+
+@app.command()
+def bench(
+    min_per_class: int = typer.Option(
+        1, help="Keep only genes with this many variants of each class (1 keeps everything)."
+    ),
+    genes: Path = GENES_OPT,
+    out: Path = BENCH_OUT_OPT,
+) -> None:
+    """Describe the committed ClinVar nuclear missense bench, or write a subset of it.
+
+    The bench is the fixed variant set several predictors can be audited on, so their
+    numbers are comparable (docs/bench-clinvar-missense.md). Add a `score` column to the
+    file this writes and hand it to `seqcontrol audit`.
+    """
+    from seqcontrol.audit import read_gene_list
+    from seqcontrol.data import bench as bench_data
+
+    path = bench_data.bench_path()
+    if not path.exists():
+        raise typer.BadParameter(
+            f"{path.relative_to(config.ROOT).as_posix()} is missing; rebuild it with "
+            "`python scripts/fetch_data.py` (needs the ClinVar VCF)"
+        )
+    rows = bench_data.read_bench_csv(path)
+    typer.echo(f"{path.relative_to(config.ROOT).as_posix()}: {len(rows):,} variants")
+
+    if genes is not None:
+        wanted = set(read_gene_list(genes))
+        rows = [b for b in rows if b.gene in wanted]
+        typer.echo(f"  in the {len(wanted):,} genes of {genes.name}: {len(rows):,}")
+    if min_per_class > 1:
+        rows = bench_data.in_balanced_genes(rows, min_per_class)
+        typer.echo(f"  in genes with >= {min_per_class} of each class: {len(rows):,}")
+    if not rows:
+        raise typer.BadParameter("no variants are left after those filters")
+
+    n_path = sum(b.label for b in rows)
+    typer.echo(
+        f"  {n_path:,} pathogenic, {len(rows) - n_path:,} benign, "
+        f"{len({b.gene for b in rows}):,} genes"
+    )
+    typer.echo(f"  {bench_data.within_gene_pairs(rows):,} label-discordant within-gene pairs")
+    if out is not None:
+        bench_data.write_csv(rows, out)
+        typer.echo(f"wrote {out}")
 
 
 @app.command()

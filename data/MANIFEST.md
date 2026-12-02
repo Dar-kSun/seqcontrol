@@ -37,3 +37,42 @@ By region:
 | Mt_rRNA | 2 | 12 |
 | Mt_tRNA | 44 | 23 |
 | protein_coding | 48 | 193 |
+
+## The ClinVar nuclear missense bench
+
+One fixed variant set for comparing predictors, built from the ClinVar release
+above by `seqcontrol/data/bench.py`. Unlike the files above, this one is
+committed: a shared set is only shared if everyone has the same copy. The
+selection rules and how to use it are in `docs/bench-clinvar-missense.md`.
+
+| File | Rows | Size (bytes) | SHA-256 |
+|---|---|---|---|
+| `data/bench/clinvar_missense_2star_GRCh38.csv` | 61,116 | 3,829,662 | `ce2de58e233f1d8031cf4c0029f4a1efd1b4e77b6cb89e3915b2c327d97bcc41` |
+
+What the loader read, and what it dropped:
+
+| Step | Variants |
+|---|---|
+| Missense substitutions read | 2,559,444 |
+| Under 2 review stars | 2,194,582 |
+| Not classified pathogenic or benign | 296,677 |
+| No single gene | 7,069 |
+| Not a single-base substitution | 9,142 |
+| Coordinate duplicate | 0 |
+| Labelled both ways, dropped | 0 |
+| Mitochondrial, excluded | 3,131 |
+| Unplaced or alternate contig | 51 |
+| **Pathogenic in final set** | **23,037** |
+| **Benign in final set** | **38,079** |
+| **Genes** | **6,836** |
+| **Label-discordant within-gene pairs** | **362,997** |
+
+Restricted to genes carrying at least this many variants of each class, which is
+where a within-gene comparison has power (`bench.in_balanced_genes`):
+
+| Minimum per class | Genes | Variants | Within-gene pairs |
+|---|---|---|---|
+| 1 | 1,776 | 40,033 | 362,997 |
+| 3 | 795 | 29,158 | 350,041 |
+| 5 | 442 | 23,104 | 333,447 |
+| 10 | 160 | 14,129 | 283,852 |

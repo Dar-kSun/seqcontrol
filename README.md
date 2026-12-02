@@ -28,6 +28,13 @@ Every number here is for Evo 2 `evo2_1b_base` (1B parameters), the smallest
 Evo 2 checkpoint, run on a single laptop GPU. The larger Evo 2 models were not
 tested.
 
+The same check runs on **any** predictor's scores. `seqcontrol audit` takes a
+CSV of variants with a gene, a label and a score — no model, no GPU, nothing to
+download, seconds on a laptop — and writes a one-page card: the AUROC, how much
+of it a gene-only score already reaches, the within-gene AUROC or a refusal to
+report one, calibration, and a verdict for each. The
+[quickstart](#audit-a-predictor-from-its-scores-no-model-no-gpu) is one command.
+
 ## What it's for
 
 DNA language models like Evo 2 are increasingly used to rank mutations by how
@@ -107,6 +114,25 @@ to attach the perturbation controls, and `--save-config` so
 report the delta. The three bundled example CSVs are described in
 [`examples/README.md`](examples/README.md); `pytest tests/test_audit.py` checks
 that auditing them reproduces the published numbers exactly.
+
+### Compare predictors on one fixed set
+
+An AUROC on one paper's chosen variants is not comparable with an AUROC on
+another's, so the repo commits a fixed set to audit predictors on: 61,116
+ClinVar missense variants (23,037 pathogenic, 38,079 benign) in 6,836 nuclear
+genes, with 362,997 label-discordant within-gene pairs. Add a `score` column and
+audit it.
+
+```bash
+seqcontrol bench                                     # what is in the set
+seqcontrol bench --min-per-class 5 --out balanced.csv  # genes with power
+```
+
+The selection rules, the counts at every step and the limitations — above all
+that most missense predictors are trained on ClinVar, so an AUROC here is
+inflated by circularity this set cannot detect — are in
+[`docs/bench-clinvar-missense.md`](docs/bench-clinvar-missense.md). No predictor
+has been audited on it yet; the set is the groundwork for that, not a result.
 
 ### Reproduce this repo's controls
 
@@ -326,11 +352,16 @@ M0–M7 in `CLAUDE.md`), the pre-declared gene-confound, threshold and
 within-gene analyses, and the two-tier acceptance test of
 [`docs/SPEC_MODEL_ACCEPTANCE.md`](docs/SPEC_MODEL_ACCEPTANCE.md): `seqcontrol
 audit` on any predictor's scores, panel scoping, the acceptance card, and
-`seqcontrol reaudit` for a version change. Not yet implemented: the synonymous-variant control, the
-genetic-code check, a second model, and nuclear (ClinVar) variants. The most
-useful next step is a larger tRNA set with high-confidence benign labels, so
-the within-gene context question can be answered without leaning on
-single-submitter calls.
+`seqcontrol reaudit` for a version change; and the fixed ClinVar nuclear
+missense set that predictors can be compared on. Not yet implemented: an audit
+of any predictor on that set — no model, this repo's included, has been run on
+nuclear variants — the synonymous-variant control, the genetic-code check, and
+a second model.
+
+The next step is to audit published score files from several missense
+predictors on that fixed set and report the leakage side by side. Separately,
+the tRNA context question needs a larger set with high-confidence benign
+labels, so it can be answered without leaning on single-submitter calls.
 
 ## Citations
 
