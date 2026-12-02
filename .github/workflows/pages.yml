@@ -1,0 +1,57 @@
+name: Pages
+
+# Build the front page and publish it to GitHub Pages. The page is static: the
+# audit it offers runs in the visitor's browser under Pyodide, against the wheel
+# built here, so there is nothing to host and no scores are ever uploaded.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; let a running one finish rather than cancelling it.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - run: pip install -e ".[dev]" build
+
+      # The page may not show a number the committed results do not support.
+      - name: Check the page is in step with the results
+        run: python scripts/build_site.py --check
+
+      - name: Build the wheel the page installs in the browser
+        run: python -m build --wheel --outdir dist
+
+      - name: Assemble the site
+        run: |
+          python scripts/build_site.py --out _site \
+            --wheel "dist/$(python -c 'from seqcontrol import __version__ as v; print(f"seqcontrol-{v}-py3-none-any.whl")')"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
