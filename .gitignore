@@ -30,3 +30,6 @@ Thumbs.db
 
 # Run logs (scripts/run_overnight.sh)
 logs/
+
+# Assembled site (scripts/build_site.py --out)
+_site/
