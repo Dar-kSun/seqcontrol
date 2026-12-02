@@ -26,17 +26,24 @@ def _check(labels, scores) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _ranks(x: np.ndarray) -> np.ndarray:
-    """1-based ranks; tied values share their average rank."""
+    """1-based ranks; tied values share their average rank.
+
+    A run of tied values spanning sorted positions i..j all take rank (i + j)/2 + 1. The
+    runs are found by comparing neighbours rather than walked in Python: this is called
+    once per bootstrap resample, so a loop over the variants here set the cost of every
+    interval in an audit.
+    """
+    n = len(x)
+    if n == 0:
+        return np.empty(0)
     order = np.argsort(x, kind="mergesort")
     xs = x[order]
-    ranks = np.empty(len(x))
-    i = 0
-    while i < len(x):
-        j = i
-        while j + 1 < len(x) and xs[j + 1] == xs[i]:
-            j += 1
-        ranks[order[i : j + 1]] = (i + j) / 2 + 1
-        i = j + 1
+    new_run = np.ones(n, dtype=bool)
+    new_run[1:] = xs[1:] != xs[:-1]
+    start = np.flatnonzero(new_run)
+    end = np.r_[start[1:], n] - 1  # last sorted position of each run of ties
+    ranks = np.empty(n)
+    ranks[order] = ((start + end) / 2 + 1)[np.cumsum(new_run) - 1]
     return ranks
 
 

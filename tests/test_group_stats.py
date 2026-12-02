@@ -171,3 +171,38 @@ def test_cluster_resamples_keep_their_shape_and_rng_stream():
     assert any(len(np.unique(r.idx)) < len(np.unique(np.arange(len(y)))) for r in resamples), (
         "with replacement, some resample should leave a cluster out"
     )
+
+
+def ref_ranks(x):
+    """The old `_ranks`: a Python walk over the sorted values to average ties."""
+    order = np.argsort(x, kind="mergesort")
+    xs = x[order]
+    ranks = np.empty(len(x))
+    i = 0
+    while i < len(x):
+        j = i
+        while j + 1 < len(x) and xs[j + 1] == xs[i]:
+            j += 1
+        ranks[order[i : j + 1]] = (i + j) / 2 + 1
+        i = j + 1
+    return ranks
+
+
+def test_ranks_match_the_python_walk_over_ties():
+    rng = np.random.default_rng(0)
+    for trial in range(400):
+        n = int(rng.integers(1, 80))
+        x = rng.choice([0.0, 1.0, 1.0, 2.5, -3.0], n) if trial % 2 else rng.normal(size=n)
+        assert np.array_equal(metrics._ranks(x), ref_ranks(x))
+
+
+@pytest.mark.parametrize(
+    "x",
+    [np.zeros(20), np.arange(20.0), np.full(1, 3.0), np.array([2.0, 2.0, 1.0])],
+)
+def test_ranks_on_degenerate_input(x):
+    assert np.array_equal(metrics._ranks(x), ref_ranks(x))
+
+
+def test_ranks_of_nothing_is_nothing():
+    assert len(metrics._ranks(np.empty(0))) == 0
