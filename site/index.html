@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>seqcontrol — does a variant predictor read the variant, or recognise the gene?</title>
+<meta name="description" content="Control experiments for genomic language models. Audit any variant-effect predictor's scores in your browser: how much of its AUROC a score that knows only the gene already reaches.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-in">
+    <span class="brand">seqcontrol</span>
+    <nav>
+      <a href="#audit">Audit your scores</a>
+      <a href="#controls">Controls</a>
+      <a href="#limits">Limitations</a>
+      <a class="gh" id="repo-link" href="https://github.com/Dar-kSun/seqcontrol">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <h1>Does the model read the variant,<br>or recognise the gene?</h1>
+    <p class="lede">
+      DNA language models are used to rank mutations by how damaging they are. They are
+      judged on accuracy. Accuracy does not say <em>where the signal came from</em> — and a
+      predictor can post a strong AUROC while scoring mostly by which gene a variant sits in,
+      because pathogenic and benign variants are spread unevenly across genes.
+      <strong>seqcontrol measures that.</strong>
+    </p>
+
+    <div class="panel chart-panel">
+      <div class="panel-head">
+        <h2>How much of the AUROC does a gene-only score already reach?</h2>
+        <p class="sub">
+          The bar is what a score that <em>never looks at the variant</em> achieves — it knows
+          only how often variants in that gene are pathogenic. It is bracketed, not estimated:
+          leave-one-variant-out is biased low, in-sample biased high. The dot is the model,
+          with its 95% interval. Where the bar reaches the dot, the headline AUROC is not
+          evidence about variants.
+        </p>
+      </div>
+      <div id="leakage-chart" class="chart" aria-live="polite">
+        <p class="loading">Loading measurements…</p>
+      </div>
+      <p class="caption" id="chart-caption"></p>
+    </div>
+
+    <div class="stat-row" id="stat-row"></div>
+  </div>
+</section>
+
+<section id="audit" class="section">
+  <div class="wrap">
+    <h2 class="sec-h">Audit a predictor, here, in this tab</h2>
+    <p class="sec-p">
+      This runs the real <code>seqcontrol audit</code> — the same code as the command line, the
+      same numbers — compiled to WebAssembly and executed by your browser.
+      <strong>Your scores are never uploaded.</strong> There is no server to upload them to:
+      the page is static files, and the CSV is read inside the tab.
+    </p>
+
+    <div class="panel">
+      <div class="step">
+        <span class="n">1</span>
+        <div class="step-body">
+          <h3>Give it a score table</h3>
+          <p class="hint">
+            A CSV with one row per variant and a gene, a label (pathogenic/benign or 1/0) and a
+            score column. Or start from one of this repository's example tables.
+          </p>
+          <div class="file-row">
+            <label class="filebtn">
+              <input type="file" id="csv-input" accept=".csv,text/csv">
+              <span>Choose a CSV…</span>
+            </label>
+            <span id="file-name" class="file-name">no file chosen</span>
+          </div>
+          <div class="examples" id="examples"></div>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="n">2</span>
+        <div class="step-body">
+          <h3>Say what it is</h3>
+          <p class="hint">Recorded on the card exactly as typed. The audit cannot verify any of it.</p>
+          <div class="grid">
+            <label>Predictor
+              <input type="text" id="predictor" placeholder="name, version, where the scores came from">
+            </label>
+            <label>Variant set
+              <input type="text" id="variant-set" placeholder="which variants these are">
+            </label>
+            <label>Label source
+              <input type="text" id="label-source" placeholder="e.g. ClinVar 20260928, 2+ review stars">
+            </label>
+          </div>
+          <details class="adv">
+            <summary>Column names and options</summary>
+            <div class="grid">
+              <label>Gene column <input type="text" id="col-gene" value="gene"></label>
+              <label>Label column <input type="text" id="col-label" value="label"></label>
+              <label>Score column <input type="text" id="col-score" value="score"></label>
+              <label>Score direction
+                <select id="direction">
+                  <option value="higher-is-pathogenic">higher is pathogenic</option>
+                  <option value="lower-is-pathogenic">lower is pathogenic</option>
+                </select>
+              </label>
+              <label>Gene-cluster resamples
+                <input type="number" id="n-boot" value="200" min="200" max="2000" step="100">
+              </label>
+              <label>Within-gene pairs required
+                <input type="number" id="min-pairs" value="100" min="0" step="10">
+              </label>
+            </div>
+            <p class="hint">
+              Intervals come from resampling whole genes, not variants, because variants in one
+              gene are not independent. More resamples narrows nothing — it only steadies the
+              interval. 200 is quick in a browser; the command line defaults to 2000.
+            </p>
+          </details>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="n">3</span>
+        <div class="step-body">
+          <h3>Run it</h3>
+          <p class="hint" id="runtime-hint">
+            The first run fetches Python and numpy as WebAssembly — about 15 MB from a CDN — and
+            then audits. After that nothing further is downloaded and a re-run is immediate.
+          </p>
+          <div class="run-row">
+            <button id="run" class="primary" disabled>Audit these scores</button>
+            <span id="status" class="status"></span>
+          </div>
+          <pre id="log" class="log" hidden></pre>
+        </div>
+      </div>
+    </div>
+
+    <div id="result" class="panel result" hidden>
+      <div class="result-head">
+        <h3>Audit card</h3>
+        <div class="result-actions">
+          <button id="dl-json" class="ghost">Download the JSON</button>
+          <button id="dl-md" class="ghost">Download the card</button>
+        </div>
+      </div>
+      <div id="card" class="card-md"></div>
+    </div>
+  </div>
+</section>
+
+<section id="controls" class="section alt">
+  <div class="wrap">
+    <h2 class="sec-h">The controls</h2>
+    <p class="sec-p">
+      The audit above needs only scores. The controls need the model itself: each one re-scores
+      the same variants with the sequence <em>around</em> the gene changed, while the gene's own
+      bases stay byte-identical — asserted on every perturbed sequence, because a control that
+      corrupts the gene proves nothing.
+    </p>
+
+    <div class="two">
+      <div class="panel ctrl">
+        <h3>Context swap</h3>
+        <p>
+          Move each tRNA into another tRNA's slot on the chromosome, carrying its own sequence.
+          The gene is intact; its address is wrong. Sweep every shift.
+        </p>
+      </div>
+      <div class="panel ctrl">
+        <h3>Flank shuffle</h3>
+        <p>
+          Hold the gene fixed and dinucleotide-shuffle everything beyond a radius, so base
+          composition survives and only the arrangement is destroyed. Sweep the radius, ten
+          seeds each.
+        </p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <table class="tbl" id="controls-tbl">
+        <caption>
+          Context-dependence index (CDI) = (AUROC<sub>native</sub> − AUROC<sub>control</sub>) /
+          (AUROC<sub>native</sub> − 0.5). Near 1, essentially all signal was context; near 0, the
+          model is reading the sequence. Brackets are 95% intervals.
+        </caption>
+      </table>
+    </div>
+
+    <figure class="fig">
+      <img src="figures/flank_sweep.png" alt="Left: Spearman correlation between native and perturbed per-variant scores against the radius of real flanking sequence kept. Right: pathogenic-versus-benign AUROC at the same radii. Bands are 95% bootstrap intervals; faint dots are the ten shuffle seeds.">
+      <figcaption>
+        <strong>The signature figure.</strong> How much of the original score survives as more
+        real sequence is kept around each tRNA (left), and the AUROC at the same radii (right).
+        Bands are 95% bootstrap intervals over variants; faint dots are the ten shuffle seeds.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="limits" class="section">
+  <div class="wrap">
+    <h2 class="sec-h">What this does not tell you</h2>
+    <div class="limits">
+      <div>
+        <h3>One checkpoint, and a small one</h3>
+        <p id="lim-model">
+          Every model number here is the smallest Evo 2 checkpoint, run on a single laptop GPU.
+          The larger Evo 2 models were not tested, and nothing here generalises to them.
+        </p>
+      </div>
+      <div>
+        <h3>The verdict is about your set as much as your predictor</h3>
+        <p>
+          Gene-identity leakage depends on how labels are spread across genes. A set with too
+          few label-discordant within-gene pairs cannot separate the two explanations at all,
+          and the audit returns <code>INSUFFICIENT_DATA</code> rather than guessing. That
+          refusal is a result, not a failed run.
+        </p>
+      </div>
+      <div>
+        <h3>Nothing checks where your scores came from</h3>
+        <p>
+          The predictor and label provenance are recorded as typed. If a predictor was trained
+          on the same labels being audited, its AUROC is inflated and this tool cannot detect
+          it — the circularity problem that affects most missense predictors trained on
+          ClinVar.
+        </p>
+      </div>
+      <div>
+        <h3>Intervals, not rankings</h3>
+        <p>
+          The leakage index and the CDI are ratios with small, noisy denominators, so their
+          intervals are wide for a structural reason. Do not rank predictors on a point
+          estimate from one card.
+        </p>
+      </div>
+      <div>
+        <h3>It measures models; it does not compete with them</h3>
+        <p>
+          This is a measuring instrument, not a predictor. It never classifies a variant, and
+          nothing here is for clinical use.
+        </p>
+      </div>
+      <div>
+        <h3>Sample sizes are small</h3>
+        <p id="lim-n">
+          Mitochondrial DNA was chosen because its answer key is trustworthy, not because it is
+          large. A null result at these sizes is not evidence of no effect.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <p>
+      <a href="https://github.com/Dar-kSun/seqcontrol">Code, method and full limitations</a> ·
+      <a href="https://github.com/Dar-kSun/seqcontrol/blob/main/docs/gene-identity-leakage.md">What gene-identity leakage means</a> ·
+      <a href="https://github.com/Dar-kSun/seqcontrol/blob/main/docs/findings.md">Findings log</a> ·
+      MIT licence
+    </p>
+    <p class="muted" id="provenance"></p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+<script src="audit.js"></script>
+</body>
+</html>

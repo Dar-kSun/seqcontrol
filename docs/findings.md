@@ -4,6 +4,40 @@ A running log of results, newest first. Each entry gives the date, the model
 checkpoint, the command that produced the numbers, and the numbers with their
 confidence intervals.
 
+## 2026-12-03: the audit runs in a browser, and gives the same answer
+
+No model was run and no new quantity was measured. This entry records that the
+existing audit now runs client-side, and the check that it still agrees with
+the command line.
+
+[The front page](https://dar-ksun.github.io/seqcontrol/) loads Pyodide
+(CPython 3.14 and numpy 2.4.6 compiled to WebAssembly, about 15 MB from a CDN),
+installs the `seqcontrol` wheel built alongside it, and calls `seqcontrol.audit`
+in the tab. Nothing is uploaded; the page is static files. Layout, the
+honesty tests over it and the deployment are in [`site.md`](site.md).
+
+Agreement with the command line, checked on
+`examples/mt_protein_coding_strict_evo2_1b_base.csv` at 200 gene-cluster
+resamples, seed 0 — the browser and
+`python -c "from seqcontrol import audit"` on this laptop (CPython 3.13.14,
+numpy 2.5.3) produce the same scores sha256 `83d0ee94d4697b2a…`, the same 241
+rows used, and:
+
+| | Browser (Pyodide) | Local CPython |
+|---|---|---|
+| AUROC | 0.914 [0.853, 0.965] | 0.914 [0.853, 0.965] |
+| Gene prior, leave-one-out | 0.542 [0.302, 0.637] | 0.542 [0.302, 0.637] |
+| Gene prior, in-sample | 0.697 [0.607, 0.761] | 0.697 [0.607, 0.761] |
+| Leakage index, loo | 0.10 [-0.52, 0.33] | 0.10 [-0.52, 0.33] |
+| Leakage index, in-sample | 0.48 [0.24, 0.67] | 0.48 [0.24, 0.67] |
+| Verdict | READS_THE_VARIANT | READS_THE_VARIANT |
+
+Identical to every digit the card prints, bootstrap intervals included, across
+two Python versions and two numpy versions. The whole first run in the browser,
+download included, took about 12 s; the audit after that is immediate. This is
+one comparison on one file, not a general guarantee that the two will never
+diverge: a Pyodide or numpy bump should be re-checked the same way.
+
 ## 2026-12-02: a fixed ClinVar nuclear missense set, for comparing predictors
 
 No model was run and nothing about any model was measured. This entry records a

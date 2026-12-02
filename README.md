@@ -1,5 +1,13 @@
 # seqcontrol
 
+### [→ Audit a predictor in your browser](https://dar-ksun.github.io/seqcontrol/)
+
+No install, no model, no sign-up, and nothing is uploaded: the real
+`seqcontrol audit` runs inside the tab under WebAssembly, on your own score CSV
+or on this repository's example scores. The page also shows, in one figure, how
+much of each published AUROC here a score that knows *only the gene* already
+reaches.
+
 Control experiments for genomic language models. The question: when a DNA
 model scores a mutation, how much of that score comes from the gene it is
 supposed to be reading, and how much from the sequence around it?
@@ -352,8 +360,10 @@ M0–M7 in `CLAUDE.md`), the pre-declared gene-confound, threshold and
 within-gene analyses, and the two-tier acceptance test of
 [`docs/SPEC_MODEL_ACCEPTANCE.md`](docs/SPEC_MODEL_ACCEPTANCE.md): `seqcontrol
 audit` on any predictor's scores, panel scoping, the acceptance card, and
-`seqcontrol reaudit` for a version change; and the fixed ClinVar nuclear
-missense set that predictors can be compared on. Not yet implemented: an audit
+`seqcontrol reaudit` for a version change; the fixed ClinVar nuclear
+missense set that predictors can be compared on; and the
+[browser page](https://dar-ksun.github.io/seqcontrol/), which runs the same
+audit client-side under WebAssembly. Not yet implemented: an audit
 of any predictor on that set — no model, this repo's included, has been run on
 nuclear variants — the synonymous-variant control, the genetic-code check, and
 a second model.
