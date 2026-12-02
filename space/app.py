@@ -23,9 +23,10 @@ from seqcontrol.card import render_card
 
 REPO = "https://github.com/Dar-kSun/seqcontrol"
 
-# The audit's leave-one-gene-out diagnostic costs O(genes^2 x variants), so a big upload
-# can run for hours. Refuse those here with an explanation rather than time out.
-MAX_ROWS = 20_000
+# The audit reduces over gene codes in one pass, so size is no longer the problem it was:
+# the whole 61,116-row ClinVar bench audits in about 50 s at 200 resamples. This cap is
+# only to keep a free CPU Space from being handed something far larger than the bench.
+MAX_ROWS = 100_000
 
 EXAMPLES_DIR = Path(__file__).parent / "examples"
 
@@ -64,9 +65,9 @@ LIMITS = f"""
 - **Nothing here checks your labels or where your scores came from.** The predictor and
   variant-set names are recorded as you type them. If your predictor was trained on the
   same labels you are auditing, the AUROC is inflated and this tool cannot detect that.
-- **Uploads are capped at {MAX_ROWS:,} rows** on this Space: one diagnostic in the audit
-  costs O(genes² × variants), so a larger file can run for hours. Run it locally
-  (`pip install seqcontrol`, `seqcontrol audit`) for bigger sets.
+- **Uploads are capped at {MAX_ROWS:,} rows** on this Space, comfortably above the
+  61,116-row ClinVar bench. The cap is about this Space's resources, not the audit:
+  run it locally (`pip install seqcontrol`, `seqcontrol audit`) for anything larger.
 
 Full limitations, the formulas and the fixed ClinVar set for comparing predictors are in
 the [repository]({REPO}).
@@ -104,9 +105,8 @@ def run_audit(
     if n_lines > MAX_ROWS:
         return (
             f"That file has about {n_lines:,} rows, and this Space is capped at "
-            f"{MAX_ROWS:,}. One diagnostic in the audit costs O(genes squared x "
-            f"variants), so a larger file can run for hours here. Run it locally "
-            f"instead: `pip install git+{REPO}.git` then `seqcontrol audit yourfile.csv`."
+            f"{MAX_ROWS:,} to stay within its resources. Run it locally instead: "
+            f"`pip install git+{REPO}.git` then `seqcontrol audit yourfile.csv`."
         ), None
 
     try:

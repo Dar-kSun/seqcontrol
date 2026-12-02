@@ -55,8 +55,21 @@ python space/app.py
 - **Pin `sdk_version` in `space/README.md` to a gradio version that exists.** It is
   currently `6.33.0`, matching `requirements.txt`. Gradio 6 moved `theme` from the
   `Blocks` constructor to `launch()`, so an older pin will not run this file unchanged.
-- **Uploads are capped at 20,000 rows** (`MAX_ROWS` in `app.py`). The audit's
-  leave-one-gene-out diagnostic costs O(genes² × variants): 543 genes and 4,000 variants
-  take about 90 s, and the 61,116-row ClinVar bench does not finish in any reasonable
-  time. Until that is made cheaper, the Space refuses large files with an explanation
-  and points at the local CLI, and the bench cannot be audited in full by either.
+- **Uploads are capped at 100,000 rows** (`MAX_ROWS` in `app.py`), which is comfortably
+  above the 61,116-row ClinVar bench. The cap used to be 20,000, because the
+  leave-one-gene-out diagnostic cost O(genes² × variants) and the bench did not finish
+  in any reasonable time. That is fixed: the statistics reduce over gene codes in one
+  pass, and the whole bench now audits in about 50 s at 200 resamples and 8.9 min at
+  2,000. What remains is a limit on this Space's resources, not on the audit.
+
+## The live demo is the GitHub Pages site, not this Space
+
+HuggingFace now charges for this Space: `hf repos create --type space --sdk gradio`
+returns **402 Payment Required**, because hosting Gradio and Docker Spaces on free
+`cpu-basic` requires a PRO subscription. Only *static* Spaces are free.
+
+So the public demo is [the GitHub Pages site](https://dar-ksun.github.io/seqcontrol/)
+instead — see [`docs/site.md`](site.md). It runs the same `seqcontrol.audit` in the
+visitor's browser under Pyodide, costs nothing to host, and uploads nothing. This Space
+is kept because it works unchanged on a PRO account, and because it is the simpler
+deployment if one is ever wanted.
