@@ -69,9 +69,25 @@ about 12 seconds.
 
 ## Deploying
 
-`.github/workflows/pages.yml` runs on every push to `main`. It checks `data.json` is
-current, builds the wheel, assembles `_site/`, and publishes it. Pages is configured
-with GitHub Actions as its source; there is no `gh-pages` branch.
+The same files are served from two places.
+
+**GitHub Pages**, automatically: `.github/workflows/pages.yml` runs on every push to
+`main`. It checks `data.json` is current, builds the wheel, assembles `_site/`, and
+publishes it. Pages is configured with GitHub Actions as its source; there is no
+`gh-pages` branch.
+
+**A static HuggingFace Space**, by hand — <https://huggingface.co/spaces/Dark-Sun/seqcontrol-audit>:
+
+```bash
+pip wheel . --no-deps -w dist
+python scripts/build_site.py --out _space \
+  --wheel dist/seqcontrol-*-py3-none-any.whl --hf-card
+hf upload Dark-Sun/seqcontrol-audit _space . --repo-type space
+```
+
+`--hf-card` adds `site/huggingface-card.md` as the Space's `README.md`. It is a *static*
+Space because those are free; a Gradio Space needs PRO ([`space.md`](space.md)). Since
+the audit runs in the browser either way, the static Space loses nothing.
 
 To look at it locally:
 

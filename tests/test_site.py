@@ -125,6 +125,43 @@ def test_assemble_copies_every_page_file(tmp_path, name):
     assert (tmp_path / name).is_file()
 
 
+def _frontmatter(text: str) -> dict[str, str]:
+    assert text.startswith("---\n"), "a Space card must open with YAML frontmatter"
+    block = text.split("---\n", 2)[1]
+    out = {}
+    for line in block.splitlines():
+        if ":" in line:
+            k, v = line.split(":", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+@pytest.mark.parametrize(
+    ("path", "sdk"),
+    [(SITE / build_site.HF_CARD, "static"), (ROOT / "space" / "README.md", "gradio")],
+)
+def test_space_cards_pass_the_hub_metadata_rules(path, sdk):
+    """HuggingFace rejects an upload whose card metadata is invalid.
+
+    It refused the first deploy of the static Space over short_description, which costs a
+    round trip to the Hub to discover. The limits it enforces are checked here instead.
+    """
+    meta = _frontmatter(path.read_text(encoding="utf-8"))
+    assert meta.get("sdk") == sdk
+    assert meta.get("title"), "a Space needs a title"
+    assert len(meta.get("short_description", "")) <= 60, (
+        "the Hub caps short_description at 60 characters"
+    )
+    assert meta.get("license") == "mit"
+
+
+def test_the_static_space_card_is_what_assemble_writes(tmp_path):
+    build_site.assemble(tmp_path, hf_card=True)
+    assert (tmp_path / "README.md").read_bytes() == (SITE / build_site.HF_CARD).read_bytes()
+    # index.html must still be there: a static Space serves it as the page.
+    assert (tmp_path / "index.html").is_file()
+
+
 def test_assemble_lays_out_what_the_page_fetches(tmp_path):
     build_site.assemble(tmp_path)
     for example in DATA["examples"]:

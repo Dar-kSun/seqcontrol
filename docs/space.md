@@ -62,14 +62,34 @@ python space/app.py
   pass, and the whole bench now audits in about 50 s at 200 resamples and 8.9 min at
   2,000. What remains is a limit on this Space's resources, not on the audit.
 
-## The live demo is the GitHub Pages site, not this Space
+## What is actually deployed: a *static* Space
 
-HuggingFace now charges for this Space: `hf repos create --type space --sdk gradio`
-returns **402 Payment Required**, because hosting Gradio and Docker Spaces on free
-`cpu-basic` requires a PRO subscription. Only *static* Spaces are free.
+**<https://huggingface.co/spaces/Dark-Sun/seqcontrol-audit>**
 
-So the public demo is [the GitHub Pages site](https://dar-ksun.github.io/seqcontrol/)
-instead — see [`docs/site.md`](site.md). It runs the same `seqcontrol.audit` in the
-visitor's browser under Pyodide, costs nothing to host, and uploads nothing. This Space
-is kept because it works unchanged on a PRO account, and because it is the simpler
-deployment if one is ever wanted.
+The Gradio Space in this directory is **not** deployed, and cannot be on a free account:
+`hf repos create --type space --sdk gradio` returns **402 Payment Required**, because
+hosting Gradio and Docker Spaces on free `cpu-basic` requires a PRO subscription. Checked
+again on 2026-12-03; the account is not PRO. Only *static* Spaces are free.
+
+Static Spaces being free is enough, because the browser page does the same job without a
+server: it runs the same `seqcontrol.audit` under Pyodide in the visitor's tab. So the
+Space is the page from [`site/`](../site), uploaded as a static Space, and the same files
+are served from [GitHub Pages](https://dar-ksun.github.io/seqcontrol/). See
+[`docs/site.md`](site.md).
+
+```bash
+pip wheel . --no-deps -w dist
+python scripts/build_site.py --out _space \
+  --wheel dist/seqcontrol-*-py3-none-any.whl --hf-card
+hf upload Dark-Sun/seqcontrol-audit _space . --repo-type space
+```
+
+`--hf-card` writes [`site/huggingface-card.md`](../site/huggingface-card.md) into the
+output as `README.md`, which is where the Space's frontmatter and description live. Edit
+that file, not the copy on the Hub. `tests/test_site.py` checks both Space cards against
+the metadata rules the Hub enforces, because the Hub only reports them on upload — it
+refused the first deploy of this Space over `short_description`, which it caps at 60
+characters.
+
+The Gradio app is kept because it works unchanged on a PRO account, and because it is the
+simpler deployment if one is ever wanted.

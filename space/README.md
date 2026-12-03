@@ -8,7 +8,7 @@ sdk_version: 6.33.0
 app_file: app.py
 pinned: false
 license: mit
-short_description: Does a variant-effect predictor read the variant, or recognise the gene?
+short_description: Does a predictor read the variant, or know the gene?
 ---
 
 # seqcontrol audit

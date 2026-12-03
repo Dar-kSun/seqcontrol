@@ -2,6 +2,7 @@
 
 ### [→ Audit a predictor in your browser](https://dar-ksun.github.io/seqcontrol/)
 
+Also on [HuggingFace](https://huggingface.co/spaces/Dark-Sun/seqcontrol-audit).
 No install, no model, no sign-up, and nothing is uploaded: the real
 `seqcontrol audit` runs inside the tab under WebAssembly, on your own score CSV
 or on this repository's example scores. The page also shows, in one figure, how

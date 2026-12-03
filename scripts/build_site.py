@@ -31,6 +31,10 @@ DATA = SITE / "data.json"
 
 PAGE_FILES = ("index.html", "style.css", "app.js", "audit.js", "data.json")
 
+# The HuggingFace Space card: frontmatter plus a description, copied in as README.md.
+# A *static* Space is free; a Gradio one is not (see docs/space.md).
+HF_CARD = "huggingface-card.md"
+
 # Figures the page shows, as (source, name in the output).
 FIGURES = (
     (RESULTS / "flank_sweep.png", "flank_sweep.png"),
@@ -175,11 +179,14 @@ def write_data() -> bool:
     return True
 
 
-def assemble(out: Path, wheel: Path | None = None) -> None:
+def assemble(out: Path, wheel: Path | None = None, hf_card: bool = False) -> None:
     """Copy the page and everything it loads into `out`."""
     out.mkdir(parents=True, exist_ok=True)
     for name in PAGE_FILES:
         shutil.copy2(SITE / name, out / name)
+
+    if hf_card:
+        shutil.copy2(SITE / HF_CARD, out / "README.md")
 
     figures = out / "figures"
     figures.mkdir(exist_ok=True)
@@ -210,6 +217,11 @@ def main() -> int:
     p.add_argument("--check", action="store_true", help="fail if site/data.json is out of date")
     p.add_argument("--out", type=Path, help="also assemble the full site into this directory")
     p.add_argument("--wheel", type=Path, help="the built seqcontrol wheel to serve with the page")
+    p.add_argument(
+        "--hf-card",
+        action="store_true",
+        help="also write the HuggingFace Space card as README.md (for a static Space)",
+    )
     a = p.parse_args()
 
     if a.check:
@@ -222,7 +234,7 @@ def main() -> int:
     changed = write_data()
     print(f"site/data.json {'rewritten' if changed else 'already current'}")
     if a.out:
-        assemble(a.out, a.wheel)
+        assemble(a.out, a.wheel, a.hf_card)
         print(f"site assembled in {a.out}")
     return 0
 

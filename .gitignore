@@ -31,5 +31,6 @@ Thumbs.db
 # Run logs (scripts/run_overnight.sh)
 logs/
 
-# Assembled site (scripts/build_site.py --out)
+# Assembled site (scripts/build_site.py --out), for Pages and the static Space
 _site/
+_space/
